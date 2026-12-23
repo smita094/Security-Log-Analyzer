@@ -1,0 +1,6 @@
+
+security_logs.db
+__pycache__/
+*.pyc
+.venv/
+reports/*.csv
