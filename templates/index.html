@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Security Log Analyzer</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<main>
+  <header>
+    <h1>Security Log Analyzer</h1>
+    <a class="button secondary" href="{{ url_for('export') }}">Export alerts (CSV)</a>
+  </header>
+
+  {% for category, message in get_flashed_messages(with_categories=true) %}
+    <p class="message {{ category }}">{{ message }}</p>
+  {% endfor %}
+
+  <section class="panel actions">
+    <form action="{{ url_for('upload') }}" method="post" enctype="multipart/form-data">
+      <input type="hidden" name="token" value="{{ token }}">
+      <input type="file" name="logfile" accept=".log,.txt" required aria-label="Log file">
+      <button>Import and analyse</button>
+    </form>
+    <form action="{{ url_for('load_sample') }}" method="post">
+      <input type="hidden" name="token" value="{{ token }}">
+      <button class="secondary">Use sample log</button>
+    </form>
+  </section>
+
+  <section class="cards">
+    <div class="panel"><span>Total events</span><strong>{{ stats.total_events }}</strong></div>
+    <div class="panel"><span>Failed logins</span><strong>{{ stats.failed_logins or 0 }}</strong></div>
+    <div class="panel"><span>Successful logins</span><strong>{{ stats.successful_logins or 0 }}</strong></div>
+    <div class="panel"><span>Alerts</span><strong>{{ alerts|length }}</strong></div>
+  </section>
+
+  <section class="panel">
+    <h2>Security alerts</h2>
+    {% if alerts %}
+    <div class="scroll">
+      <table>
+        <tr><th>Severity</th><th>Rule</th><th>IP address</th><th>User</th><th>Count</th><th>First seen</th><th>Last seen</th></tr>
+        {% for a in alerts %}
+        <tr title="{{ a.description }}">
+          <td><span class="badge {{ a.severity|lower }}">{{ a.severity }}</span></td>
+          <td>{{ a.rule_name }}</td><td>{{ a.source_ip }}</td><td>{{ a.username }}</td>
+          <td>{{ a.event_count }}</td><td>{{ a.first_seen }}</td><td>{{ a.last_seen }}</td>
+        </tr>
+        {% endfor %}
+      </table>
+    </div>
+    {% else %}
+    <p class="empty">No alerts yet. Import a log file to analyse it.</p>
+    {% endif %}
+  </section>
+
+  <section class="panel">
+    <h2>Events</h2>
+    {% if events %}
+    <input type="search" id="filter" placeholder="Filter by user, IP or event type" aria-label="Filter events">
+    <div class="scroll">
+      <table id="events">
+        <thead><tr><th>Time</th><th>Event</th><th>User</th><th>IP address</th></tr></thead>
+        <tbody>
+        {% for e in events %}
+          <tr><td>{{ e.timestamp }}</td><td>{{ e.event_type }}</td><td>{{ e.username }}</td><td>{{ e.source_ip }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="empty">No events imported.</p>
+    {% endif %}
+  </section>
+</main>
+<script>
+  const filter = document.getElementById("filter");
+  if (filter) {
+    filter.addEventListener("input", () => {
+      const text = filter.value.toLowerCase();
+      document.querySelectorAll("#events tbody tr").forEach(row => {
+        row.hidden = !row.textContent.toLowerCase().includes(text);
+      });
+    });
+  }
+</script>
+</body>
+</html>

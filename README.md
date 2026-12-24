@@ -129,6 +129,19 @@ The included log file contains synthetic test data.
 Do not upload real organisational logs or logs
 containing private information to a public repository.
 
+
+## Web Dashboard
+
+A Flask dashboard for importing logs, viewing alerts and events, and exporting alerts to CSV.
+
+    py -m pip install -r requirements.txt
+    py app.py
+
+Then open http://127.0.0.1:5000. It is for local use only and has no login.
+
+The command-line version (`py main.py`) needs no external packages.
+
+
 ## Author
 
 SNMITA KUKADE
