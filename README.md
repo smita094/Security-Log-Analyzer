@@ -142,6 +142,10 @@ Then open http://127.0.0.1:5000. It is for local use only and has no login.
 The command-line version (`py main.py`) needs no external packages.
 
 
+## Screenshot
+
+![Security Log Analyzer dashboard](screenshots/dashboard.png)
+
 ## Author
 
 SNMITA KUKADE
