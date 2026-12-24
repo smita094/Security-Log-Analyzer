@@ -146,6 +146,13 @@ The command-line version (`py main.py`) needs no external packages.
 
 ![Security Log Analyzer dashboard](screenshots/dashboard.png)
 
+
+## Additional Features
+
+- Password spraying detection: one IP failing on 4 or more usernames within 10 minutes (HIGH)
+- Imports Linux SSH logs (sshd failed and accepted logins)
+- Re-importing a log adds only new or changed lines
+
 ## Author
 
-SNMITA KUKADE
+SMITA KUKADE
