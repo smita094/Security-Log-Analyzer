@@ -1,5 +1,6 @@
 
 import sqlite3
+from collections import Counter
 from pathlib import Path
 
 
@@ -16,6 +17,51 @@ def connect_db():
     return conn
 
 
+def create_events_table(conn):
+    """Create the events table if it does not exist."""
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            timestamp TEXT NOT NULL,
+            event_type TEXT NOT NULL,
+            username TEXT NOT NULL,
+            source_ip TEXT NOT NULL,
+            source_file TEXT NOT NULL,
+            line_number INTEGER NOT NULL,
+            raw_line TEXT NOT NULL,
+            occurrence INTEGER NOT NULL DEFAULT 1,
+            UNIQUE(source_file, raw_line, occurrence)
+        )
+    """)
+
+
+def upgrade_events_table(conn):
+    """Move events from the old table layout to the new one."""
+
+    columns = [row["name"] for row in conn.execute("PRAGMA table_info(events)")]
+
+    if not columns or "occurrence" in columns:
+        return
+
+    old_rows = conn.execute("SELECT * FROM events ORDER BY id").fetchall()
+
+    conn.execute("ALTER TABLE events RENAME TO events_old")
+    create_events_table(conn)
+
+    seen = Counter()
+
+    for row in old_rows:
+        key = (row["source_file"], row["raw_line"])
+        seen[key] += 1
+        conn.execute(
+            "INSERT INTO events VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (*tuple(row), seen[key])
+        )
+
+    conn.execute("DROP TABLE events_old")
+
+
 def create_tables():
     """Create event and alert tables if they do not exist."""
 
@@ -23,19 +69,8 @@ def create_tables():
 
     try:
 
-        conn.execute("""
-            CREATE TABLE IF NOT EXISTS events (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                timestamp TEXT NOT NULL,
-                event_type TEXT NOT NULL,
-                username TEXT NOT NULL,
-                source_ip TEXT NOT NULL,
-                source_file TEXT NOT NULL,
-                line_number INTEGER NOT NULL,
-                raw_line TEXT NOT NULL,
-                UNIQUE(source_file, line_number)
-            )
-        """)
+        upgrade_events_table(conn)
+        create_events_table(conn)
 
         conn.execute("""
             CREATE TABLE IF NOT EXISTS alerts (
@@ -66,8 +101,13 @@ def import_events(records):
     try:
 
         cursor = conn.cursor()
+        seen = Counter()
 
         for record in records:
+
+            # Count identical lines, so real repeats are all kept
+            key = (record["source_file"], record["raw_line"])
+            seen[key] += 1
 
             cursor.execute("""
                 INSERT OR IGNORE INTO events (
@@ -77,9 +117,10 @@ def import_events(records):
                     source_ip,
                     source_file,
                     line_number,
-                    raw_line
+                    raw_line,
+                    occurrence
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             """, (
                 record["timestamp"],
                 record["event_type"],
@@ -87,7 +128,8 @@ def import_events(records):
                 record["source_ip"],
                 record["source_file"],
                 record["line_number"],
-                record["raw_line"]
+                record["raw_line"],
+                seen[key]
             ))
 
             if cursor.rowcount > 0:

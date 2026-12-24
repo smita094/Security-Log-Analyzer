@@ -1,13 +1,13 @@
 """Web dashboard for the Security Log Analyzer. Run: py app.py"""
 
 import csv
-import hashlib
 import io
 import secrets
 from pathlib import Path
 
 from flask import (Flask, Response, abort, flash, redirect,
                    render_template, request, session, url_for)
+from werkzeug.utils import secure_filename
 
 import database
 from analyzer import generate_alerts
@@ -85,13 +85,13 @@ def upload():
         flash("The file must be a UTF-8 text file.", "error")
         return redirect(url_for("dashboard"))
 
-    # Name the saved copy after its content, so uploading the same file
-    # twice does not create duplicate events.
+    # Keep the file name, so uploading a newer copy of the same log
+    # adds only the new lines.
     if SAMPLE_LOG.is_file() and content == SAMPLE_LOG.read_bytes():
         path = SAMPLE_LOG
     else:
         UPLOAD_DIR.mkdir(exist_ok=True)
-        path = UPLOAD_DIR / (hashlib.sha256(content).hexdigest()[:16] + ".log")
+        path = UPLOAD_DIR / (secure_filename(file.filename) or "uploaded.log")
         path.write_bytes(content)
 
     import_and_analyse(path)

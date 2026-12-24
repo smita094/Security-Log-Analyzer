@@ -182,7 +182,13 @@ def export_alerts():
             writer.writeheader()
 
             for alert in alerts:
-                writer.writerow(dict(alert))
+                # Stop spreadsheets from running a username as a formula
+                writer.writerow({
+                    key: "'" + value
+                    if str(value).startswith(("=", "+", "-", "@"))
+                    else value
+                    for key, value in dict(alert).items()
+                })
 
         print("Report exported successfully!")
         print("Saved at:", report_path)

@@ -13,7 +13,8 @@ def generate_alerts(
     events,
     failure_threshold=5,
     success_threshold=3,
-    window_minutes=10
+    window_minutes=10,
+    spray_threshold=4
 ):
     """Analyse events and generate suspicious activity alerts."""
 
@@ -96,6 +97,46 @@ def generate_alerts(
                 "description": (
                     f"{best_count} failed login attempts "
                     f"from {source_ip} within "
+                    f"{window_minutes} minutes."
+                )
+            })
+
+    # RULE C: Detect one IP trying many different usernames
+    for source_ip, failed_events in failed_by_ip.items():
+
+        best_window = []
+        best_users = set()
+        left = 0
+
+        # failed_events was already sorted by time in Rule A
+        for right, current_event in enumerate(failed_events):
+
+            while (
+                get_datetime(current_event["timestamp"]) -
+                get_datetime(failed_events[left]["timestamp"])
+                > time_window
+            ):
+                left += 1
+
+            window = failed_events[left:right + 1]
+            users = {event["username"] for event in window}
+
+            if len(users) > len(best_users):
+                best_window, best_users = window, users
+
+        if len(best_users) >= spray_threshold:
+
+            alerts.append({
+                "rule_name": "Password Spraying",
+                "severity": "HIGH",
+                "source_ip": source_ip,
+                "username": "multiple",
+                "first_seen": best_window[0]["timestamp"],
+                "last_seen": best_window[-1]["timestamp"],
+                "event_count": len(best_window),
+                "description": (
+                    f"{source_ip} failed to log in to "
+                    f"{len(best_users)} different usernames within "
                     f"{window_minutes} minutes."
                 )
             })
